@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-EPUB = ROOT / "book" / "饱和点-校读版-v2.epub"
+EPUB = ROOT / "book" / "saturation-point-v2.epub"
 PAGE = ROOT / "index.html"
 CHAPTERS = 644
 VOLUMES = 15
@@ -28,7 +28,7 @@ def main() -> int:
     check(digest in page, "index.html 中的 SHA-256 与随页 EPUB 不一致")
     check("connect-src 'self'" in page, "阅读页 CSP 未放开同源读取 EPUB")
     check("http://" not in page and "https://" not in page, "阅读页引用了外部地址")
-    check("EPUB_URL='book/'+encodeURIComponent('饱和点-校读版-v2.epub')" in page, "阅读页取书路径不对")
+    check("EPUB_URL='book/saturation-point-v2.epub'" in page, "阅读页取书路径不对")
 
     with zipfile.ZipFile(EPUB) as z:
         infos = z.infolist()

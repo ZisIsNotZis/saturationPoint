@@ -6,7 +6,7 @@ body{margin:auto;background:#f9f6ed;color:#262b2b;font:19px/1.9 serif}nav{displa
 <script>
 const main=document.querySelector('main'),sel=document.querySelector('select'),[prev,next]=document.querySelectorAll('button')
 const HASHES=['4317ccf2c869b53463f0136f5806b93d4abdb7c257de9091bbf3ecdec098ff59']
-const EPUB_URL='book/'+encodeURIComponent('饱和点-校读版-v2.epub')
+const EPUB_URL='book/saturation-point-v2.epub'
 let zip,items,key,chapter=-1,restoring=false
 function save(){if(chapter>=0&&!restoring)try{localStorage.setItem(key,JSON.stringify([chapter,scrollY]))}catch{}}
 addEventListener('pagehide',save);addEventListener('scroll',save)
