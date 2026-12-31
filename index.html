@@ -1,0 +1,48 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src 'self';script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>饱和点 · 阅读</title><style>
+body{margin:auto;background:#f9f6ed;color:#262b2b;font:19px/1.9 serif}nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;background:#ebe7da;position:sticky;top:0}main{max-width:34em;margin:3em auto;padding:0 1em}p{text-indent:2em}select,button,label{font:16px sans-serif;background:#fffdf8;color:#285148;border:1px solid #aaa;border-radius:6px;padding:8px}select{min-width:0;flex:1;max-width:22em}h1{font-size:1.4em}hr{width:4em;border:0;border-top:1px solid #999;margin:2em auto}#file{position:absolute;width:1px;opacity:0}label:focus-within{outline:2px solid #285148}</style>
+<nav><label>选取 EPUB<input id="file" type="file" accept=".epub"></label><select aria-label="目录" disabled></select><button disabled>上章</button><button disabled>下章</button></nav>
+<main><h1>饱和点</h1><p>正在载入校读版……</p></main>
+<script>
+const main=document.querySelector('main'),sel=document.querySelector('select'),[prev,next]=document.querySelectorAll('button')
+const HASHES=['4317ccf2c869b53463f0136f5806b93d4abdb7c257de9091bbf3ecdec098ff59']
+const EPUB_URL='book/'+encodeURIComponent('饱和点-校读版-v2.epub')
+let zip,items,key,chapter=-1,restoring=false
+function save(){if(chapter>=0&&!restoring)try{localStorage.setItem(key,JSON.stringify([chapter,scrollY]))}catch{}}
+addEventListener('pagehide',save);addEventListener('scroll',save)
+async function xml(name){
+ const [off,size,method]=items.get(name), view=new DataView(zip),start=off+30+view.getUint16(off+26,true)+view.getUint16(off+28,true)
+ let stream=new Blob([zip.slice(start,start+size)]).stream()
+ if(method===8)stream=stream.pipeThrough(new DecompressionStream('deflate-raw'))
+ return new DOMParser().parseFromString(await new Response(stream).text(),'application/xhtml+xml')
+}
+async function show(i,y=0){
+ if(i<0||i>=644)return
+ restoring=true
+ const doc=await xml('text/c'+String(i+1).padStart(3,'0')+'.xhtml')
+ const elements=Array.from(doc.querySelectorAll('main > h1,main > p,main > hr'),e=>{let node=document.createElement(e.localName);node.textContent=e.textContent;return node})
+ if(!elements.length)throw Error()
+ main.replaceChildren(...elements);chapter=i;sel.selectedIndex=i;prev.disabled=i===0;next.disabled=i===643;scrollTo(0,y);restoring=false;save()
+}
+prev.onclick=()=>show(chapter-1);next.onclick=()=>show(chapter+1);sel.onchange=()=>show(sel.selectedIndex)
+function fail(){main.replaceChildren();const h=document.createElement('h1');h.textContent='饱和点';const p=document.createElement('p');p.textContent='请用近期 Chrome 或 Edge 打开本页。载入失败时，可点左上「选取 EPUB」，选本机的《饱和点-校读版-v2.epub》。';main.append(h,p);sel.disabled=prev.disabled=next.disabled=true}
+async function openBook(buffer){
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer)),n=>n.toString(16).padStart(2,'0')).join('')
+ if(!HASHES.includes(hash))throw Error()
+ zip=buffer;items=new Map();const v=new DataView(zip),u=k=>v.getUint16(k,true),l=k=>v.getUint32(k,true)
+ for(let i=l(zip.byteLength-6);l(i)===0x02014b50;i+=46+u(i+28)+u(i+30)+u(i+32)){
+ items.set(new TextDecoder().decode(zip.slice(i+46,i+46+u(i+28))),[l(i+42),l(i+20),u(i+10)])}
+ let toc=await xml('nav.xhtml');sel.replaceChildren()
+ for(const volume of toc.querySelectorAll('nav>ol>li')){
+ let group=document.createElement('optgroup');group.label=volume.querySelector('span').textContent
+ for(const a of volume.querySelectorAll('a'))group.append(new Option(a.textContent))
+ sel.append(group)}
+ if(sel.options.length!==644)throw Error()
+ key='reading-'+hash;let pos=[0,0];try{pos=JSON.parse(localStorage.getItem(key))||pos}catch{}
+ await show(...pos);sel.disabled=false
+}
+document.querySelector('#file').onchange=async e=>{
+ try{const file=e.target.files[0];if(!file)return;await openBook(await file.arrayBuffer())}catch{fail()}finally{e.target.value=''}
+}
+;(async()=>{try{const r=await fetch(EPUB_URL);if(!r.ok)throw Error();await openBook(await r.arrayBuffer())}catch{fail()}})()
+</script></html>
